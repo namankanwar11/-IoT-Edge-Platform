@@ -1,0 +1,25 @@
+[data-theme="hacker"] {
+    --bg: #0a0a0a;
+    --bg2: #111;
+    --bg3: #1a1a1a;
+    --text: #00ff41;
+    --text2: #00cc33;
+    --text3: #008822;
+    --accent: #00ff41;
+    --accent2: #00cc33;
+    --border: #004411;
+    --glow: 0 0 8px #00ff4144;
+    --font: 'Courier New', monospace;
+}
+body[data-theme="hacker"]::after {
+    content: " ";
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    right: 0;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.5), rgba(0,0,0,0.5) 1px, transparent 1px, transparent 3px);
+    pointer-events: none;
+    z-index: 1000;
+}

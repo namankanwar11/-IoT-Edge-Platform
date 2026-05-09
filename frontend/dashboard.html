@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>MICRO-SWARM // IoT Edge AI Simulator</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/devibeans.min.css">
+    <style>
+        :root { --bg: #000; --bg2: rgba(0, 20, 0, 0.8); --text: #00ff41; --border: #00ff41; --danger: #ff3333; --warning: #ffcc00; }
+        body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Courier New', monospace; overflow: hidden; height: 100vh; }
+        
+        #matrix-rain { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 1; opacity: 0.2; }
+        
+        .app-container { position: relative; z-index: 2; display: grid; grid-template-columns: 350px 1fr 350px; grid-template-rows: 60px 1fr 250px; height: 100vh; gap: 10px; padding: 10px; box-sizing: border-box; }
+        
+        .panel { background: var(--bg2); border: 1px solid var(--border); padding: 15px; display: flex; flex-direction: column; overflow-y: auto; }
+        .panel::-webkit-scrollbar { width: 5px; }
+        .panel::-webkit-scrollbar-thumb { background: var(--border); }
+        
+        .top-nav { grid-column: 1 / 4; display: flex; align-items: center; justify-content: space-between; font-size: 1.5rem; font-weight: bold; text-shadow: 0 0 10px var(--text); }
+        
+        .section-title { font-size: 1rem; color: #fff; margin-bottom: 15px; text-transform: uppercase; border-bottom: 1px solid var(--border); padding-bottom: 5px; }
+        
+        select, input, textarea { background: rgba(0, 30, 0, 0.6); color: var(--text); border: 1px solid var(--border); padding: 8px; font-family: inherit; width: 100%; box-sizing: border-box; margin-bottom: 10px; outline: none; }
+        select option { background: #000; }
+        
+        .metric-mini { display: flex; justify-content: space-between; font-size: 0.85rem; padding: 5px 0; border-bottom: 1px dotted var(--border); }
+        
+        .btn-prime { background: var(--text); color: #000; border: none; padding: 12px; font-weight: bold; cursor: pointer; transition: 0.2s; width: 100%; font-family: inherit; font-size: 1rem; text-transform: uppercase; }
+        .btn-prime:hover { box-shadow: 0 0 15px var(--text); background: #fff; }
+        .btn-prime:disabled { background: #555; color: #222; box-shadow: none; cursor: not-allowed; }
+        
+        .tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 15px; flex-wrap: wrap; }
+        .tab-btn { background: transparent; color: #555; border: none; padding: 10px; cursor: pointer; font-family: inherit; font-weight: bold; }
+        .tab-btn.active { color: var(--text); border-bottom: 2px solid var(--text); }
+        .tab-btn:hover { color: #fff; }
+        
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #004400; }
+        th { color: #fff; }
+        
+        .status-ok { background: var(--text); color: #000; padding: 3px 8px; font-weight: bold; }
+        .status-err { background: var(--danger); color: #fff; padding: 3px 8px; font-weight: bold; }
+        
+        .feasibility-gauge { height: 4px; background: #222; margin-top: 10px; }
+        .gauge-fill { height: 100%; width: 100%; background: var(--text); transition: width 1s; }
+    </style>
+</head>
+<body>
+    <canvas id="matrix-rain"></canvas>
+    <div class="app-container">
+        <!-- TOP NAV -->
+        <nav class="panel top-nav" style="flex-direction: row; padding: 10px 20px;">
+            <div>MICRO-SWARM // <span style="opacity:0.7; font-size:1.2rem;">v3.7 Omega IoT Edge Platform</span></div>
+            <div style="font-size: 1rem; color: #fff;">STATUS: <span style="color: var(--text);">●</span> ONLINE</div>
+        </nav>
+        
+        <!-- DEVICE CONFIGURATOR SIDEBAR -->
+        <aside class="panel" style="grid-column: 1; grid-row: 2 / 4;">
+            <div class="section-title">Target IoT Environment</div>
+            <select id="device-category">
+                <option value="sensor">Smart Sensor (Low Power)</option>
+                <option value="wearable">Wearable Device (TinyML)</option>
+                <option value="camera">Edge AI Camera (Vision)</option>
+                <option value="mcu">Industrial Microcontroller</option>
+                <option value="gateway">IoT Gateway (High Capacity)</option>
+            </select>
+            <select id="device-profile">
+                <option value="Nano">NANO (64KB RAM / 512KB Flash)</option>
+                <option value="Micro">MICRO (256KB RAM / 1MB Flash)</option>
+                <option value="Edge">EDGE (2MB RAM / 8MB Flash)</option>
+                <option value="Gateway" selected>GATEWAY (16MB RAM / 64MB Flash)</option>
+            </select>
+            
+            <div class="section-title" style="margin-top: 20px;">Hardware Constraints</div>
+            <div class="metric-mini"><span>RAM Limit</span> <span id="val-ram">16 MB</span></div>
+            <div class="metric-mini"><span>CPU Clock</span> <span id="val-cpu">1000 MHz</span></div>
+            <div class="metric-mini"><span>Flash Cap</span> <span id="val-flash">64 MB</span></div>
+            <div class="metric-mini"><span>Power Budget</span> <span id="val-power">2500 mW</span></div>
+            
+            <div class="section-title" style="margin-top: 20px;">COMMAND UPLINK</div>
+            <textarea id="task-input" rows="4" placeholder="Enter edge AI objective..."></textarea>
+            <div style="display: flex; gap: 10px;">
+                <button id="voice-btn" class="btn-prime" style="flex: 0 0 50px; background: transparent; border: 1px solid var(--text); color: var(--text);" title="Voice Uplink">🎤</button>
+                <button id="execute-btn" class="btn-prime">DEPLOY TO SWARM</button>
+            </div>
+            
+            <div class="section-title" style="margin-top: auto; padding-top: 30px;">Feasibility Gauge</div>
+            <div id="feasibility-status" style="font-size: 0.8rem;">Ready for simulation...</div>
+            <div class="feasibility-gauge"><div id="feasibility-bar" class="gauge-fill"></div></div>
+        </aside>
+        
+        <!-- MAIN VIEWPORT: TERMINAL & CODE -->
+        <main class="panel" style="grid-column: 2; grid-row: 2;">
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="terminal">TERMINAL OUTPUT</button>
+                <button class="tab-btn" data-tab="source">GENERATED CODE</button>
+                <button class="tab-btn" data-tab="canvas-env">CANVAS SIMULATOR</button>
+            </div>
+            
+            <div id="terminal-view" class="tab-content" style="flex-grow: 1; overflow-y: auto;">
+                <pre id="terminal-output" style="margin:0; white-space: pre-wrap; font-size: 0.95rem;">Neural Link Established... Waiting for IoT directive.&#10;</pre>
+            </div>
+            
+            <div id="source-view" class="tab-content" style="display: none; flex-grow: 1; overflow-y: auto; background: #001100;">
+                <pre><code id="code-output" class="python"># Source code generation pending...</code></pre>
+            </div>
+            
+            <div id="canvas-env-view" class="tab-content" style="display: none; height: calc(100% - 50px); background: #000;">
+                <canvas id="simulation-canvas" style="width: 100%; height: 100%; display: block;"></canvas>
+            </div>
+        </main>
+        
+        <!-- TELEMETRY SIDEBAR -->
+        <aside class="panel" style="grid-column: 3; grid-row: 2 / 4;">
+            <div class="section-title">Swarm Intelligence Logs</div>
+            <div id="event-feed" style="font-size: 0.85rem; color: #fff; display: flex; flex-direction: column; gap: 10px; height: 30%;">
+                <div style="opacity: 0.5;">System Online. Monitoring edge deployment vectors.</div>
+            </div>
+            
+            <div class="section-title" style="margin-top: 20px;">SWARM COGNITION (THINKING)</div>
+            <div id="thinking-output" style="flex-grow: 1; overflow-y: auto; font-size: 0.85rem; color: #aaa; font-style: italic; white-space: pre-wrap; padding: 10px; background: rgba(0,20,0,0.5); border: 1px solid #004400;">
+                Waiting for Architect model strategy...
+            </div>
+        </aside>
+        
+        <!-- FLEET ANALYTICS TRAY -->
+        <footer class="panel" style="grid-column: 2; grid-row: 3;">
+            <div class="section-title">Edge Fleet Deployment Compatibility</div>
+            <table id="fleet-table">
+                <thead>
+                    <tr>
+                        <th>HARDWARE PROFILE</th>
+                        <th>COMPATIBILITY</th>
+                        <th>LATENCY (ms)</th>
+                        <th>PEAK RAM (KB)</th>
+                        <th>POWER (mW)</th>
+                    </tr>
+                </thead>
+                <tbody id="fleet-body">
+                    <tr><td colspan="5" style="text-align:center;opacity:0.5">Awaiting code generation...</td></tr>
+                </tbody>
+            </table>
+        </footer>
+    </div>
+    
+    <script src="/frontend/dashboard.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+microswarm:
+  version: "3.3-omega"
+  host: "127.0.0.1"
+  port: 8000
+  log_level: "INFO"
+
+models:
+  architect:
+    path: "./models/phi-3-mini-4k-instruct.Q4_K_M.gguf"
+    n_ctx: 4096
+    n_gpu_layers: -1
+    temperature: 0.3
+    max_tokens: 1024
+  engineer:
+    path: "./models/qwen2.5-coder-7b-instruct.Q4_K_M.gguf"
+    n_ctx: 8192
+    n_gpu_layers: -1
+    temperature: 0.1
+    max_tokens: 2048
+  red_team:
+    path: "./models/phi-3-mini-4k-instruct.Q4_K_M.gguf"
+    n_ctx: 4096
+    n_gpu_layers: -1
+    temperature: 0.1
+    max_tokens: 1024
+
+evolution:
+  population_size: 8
+  max_generations: 5
+  mutation_rate: 0.1
+  crossover_rate: 0.7
+  elite_size: 2
+  early_stop_fitness: 0.95
+
+sandbox:
+  timeout_seconds: 10
+  max_timeout_seconds: 30
+  memory_limit_mb: 256
+  allowed_imports: ["math", "json", "re", "collections", "itertools",
+                    "functools", "typing", "datetime", "random", "string"]
+
+netrunner:
+  cache_ttl_minutes: 30
+  max_results: 5
+  request_delay_seconds: 1.0
+  max_page_fetch_kb: 500
+
+database:
+  path: "./db/memory.db"
+  max_history: 500

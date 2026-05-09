@@ -1,0 +1,13 @@
+[data-theme="ninja"] {
+    --bg: #0d0d0d;
+    --bg2: #141414;
+    --bg3: #1c1c1c;
+    --text: #e8e8e8;
+    --text2: #a0a0a0;
+    --text3: #606060;
+    --accent: #ffffff;
+    --accent2: #888888;
+    --border: #333333;
+    --glow: none;
+    --font: 'Inter', system-ui;
+}

@@ -1,0 +1,14 @@
+[data-theme="dragon"] {
+    --bg: #0d0805;
+    --bg2: #160c08;
+    --bg3: #1f1008;
+    --text: #ff6b2b;
+    --text2: #cc4400;
+    --text3: #993300;
+    --accent: #ff4500;
+    --accent2: #ff8c00;
+    --border: #ff450033;
+    --glow: 0 0 12px #ff450033;
+    --font: 'Courier New', monospace;
+}
+/* Ember particle effect would be complex and is omitted for brevity */

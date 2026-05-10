@@ -35,14 +35,22 @@ def load_models():
     global planner, coder
     try:
         log("[System] Thawing AI Models from disk (2.4GB + 1.1GB)...")
-        planner = Llama(model_path=MODEL_PLANNER, n_ctx=2048, n_gpu_layers=0, n_threads=4, verbose=False)
-        log("[System] Planner Loaded.")
-        coder = Llama(model_path=MODEL_CODER, n_ctx=2048, n_gpu_layers=0, n_threads=4, verbose=False)
-        log("[System] AI CORE ONLINE. Ready for Swarm Orchestration.")
+        
+        log("[System] [1/2] Loading Architect (DeepSeek)...")
+        planner = Llama(model_path=MODEL_PLANNER, n_ctx=1024, n_gpu_layers=0, n_threads=4, verbose=False)
+        log("[System] Architect Loaded successfully.")
+        
+        log("[System] [2/2] Loading Engineer (Qwen)...")
+        coder = Llama(model_path=MODEL_CODER, n_ctx=1024, n_gpu_layers=0, n_threads=4, verbose=False)
+        log("[System] Engineer Loaded successfully.")
+        
+        log("[System] AI CORE ONLINE. Swarm Orchestration ready at http://localhost:8888")
     except Exception as e:
         log(f"[CRITICAL ERROR] Failed to load models: {e}")
 
-threading.Thread(target=load_models).start()
+@app.on_event("startup")
+async def startup_event():
+    threading.Thread(target=load_models).start()
 
 def run_inference_stream(model, prompt, max_tokens=1024, tag=None):
     """Stream tokens one-by-one so UI gets live updates."""
@@ -307,4 +315,4 @@ async def index():
         return HTMLResponse(f.read())
 
 if __name__ == "__main__":
-    uvicorn.run("mock_server:app", host="0.0.0.0", port=8888, reload=False)
+    uvicorn.run(app, host="0.0.0.0", port=8888, reload=False)

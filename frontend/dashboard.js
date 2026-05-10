@@ -249,7 +249,6 @@ function updateFleetTable(codeText) {
 
         const statusClass = fits ? 'status-ok' : 'status-err';
         const statusText = fits ? 'COMPATIBLE' : 'OOM ERROR';
-
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td>${name.toUpperCase()}</td>
@@ -260,6 +259,11 @@ function updateFleetTable(codeText) {
         `;
         fleetBody.appendChild(tr);
     });
+
+    // Update live graphs
+    if (typeof updateLiveGraphs === 'function') {
+        updateLiveGraphs(codeText, estimatedRAM, hasHeavyLibs);
+    }
 }
 
 // 5. Polling & Task Execution
@@ -371,3 +375,121 @@ executeBtn.addEventListener('click', async () => {
         setTimeout(() => { executeBtn.disabled = false; }, 2000);
     }
 });
+
+// ══════════════════════════════════════════
+// 6. LIVE PROJECT STATS — Chart.js Graphs
+// ══════════════════════════════════════════
+let liveCharts = {};
+
+function initLiveCharts() {
+    if (Object.keys(liveCharts).length > 0 || typeof Chart === 'undefined') return;
+
+    Chart.defaults.color = '#00ff41';
+    Chart.defaults.borderColor = 'rgba(0, 255, 65, 0.15)';
+    Chart.defaults.font.family = "'Courier New', monospace";
+
+    liveCharts.ram = new Chart(document.getElementById('live-ram-chart'), {
+        type: 'bar',
+        data: { labels: ['NANO', 'MICRO', 'EDGE', 'GATEWAY'], datasets: [{ label: 'Estimated RAM (KB)', data: [0, 0, 0, 0], backgroundColor: '#ffcc00' }] },
+        options: { responsive: true }
+    });
+
+    liveCharts.latency = new Chart(document.getElementById('live-latency-chart'), {
+        type: 'line',
+        data: { labels: ['NANO', 'MICRO', 'EDGE', 'GATEWAY'], datasets: [{ label: 'Latency (ms)', data: [0, 0, 0, 0], borderColor: '#00ff41', tension: 0.3 }] },
+        options: { responsive: true, scales: { y: { beginAtZero: true } } }
+    });
+
+    liveCharts.power = new Chart(document.getElementById('live-power-chart'), {
+        type: 'bar',
+        data: { labels: ['NANO', 'MICRO', 'EDGE', 'GATEWAY'], datasets: [{ label: 'Power (mW)', data: [0, 0, 0, 0], backgroundColor: '#ff3333' }] },
+        options: { responsive: true }
+    });
+
+    liveCharts.complexity = new Chart(document.getElementById('live-complexity-chart'), {
+        type: 'doughnut',
+        data: { labels: ['Code Lines', 'Comments/Whitespace', 'Imports'], datasets: [{ data: [1, 1, 1], backgroundColor: ['#00ff41', '#0078d4', '#ffcc00'], borderWidth: 1 }] },
+        options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+    });
+}
+
+function updateLiveGraphs(codeText, baseRAM, hasHeavyLibs) {
+    if (Object.keys(liveCharts).length === 0) initLiveCharts();
+
+    const ramData = [];
+    const latencyData = [];
+    const powerData = [];
+
+    Object.entries(hwProfiles).forEach(([name, profile]) => {
+        const ramAvail = profile.ramBytes;
+        const ramNeeded = hasHeavyLibs ? baseRAM * 10 : baseRAM;
+        const fits = ramNeeded < ramAvail * 0.85;
+
+        ramData.push(fits ? (ramNeeded / 1024).toFixed(1) : 0);
+        latencyData.push(fits ? parseFloat((ramAvail / ramNeeded * 2).toFixed(1)) : 0);
+        powerData.push(fits ? parseFloat((parseInt(profile.power) * (ramNeeded / ramAvail) * 0.8).toFixed(1)) : 0);
+    });
+
+    liveCharts.ram.data.datasets[0].data = ramData;
+    liveCharts.ram.update();
+
+    liveCharts.latency.data.datasets[0].data = latencyData;
+    liveCharts.latency.update();
+
+    liveCharts.power.data.datasets[0].data = powerData;
+    liveCharts.power.update();
+
+    // Code complexity logic
+    const lines = codeText.split('\n');
+    let codeLines = 0, comments = 0, imports = 0;
+    lines.forEach(l => {
+        const t = l.trim();
+        if (t.startsWith('#') || t === '') comments++;
+        else if (t.startsWith('import ') || t.startsWith('from ')) imports++;
+        else codeLines++;
+    });
+
+    liveCharts.complexity.data.datasets[0].data = [codeLines, comments, imports];
+    liveCharts.complexity.update();
+}
+
+// ══════════════════════════════════════════
+// 7. TAB SWITCHING LOGIC
+// ══════════════════════════════════════════
+const tabButtons = document.querySelectorAll('.tab-btn');
+const tabMap = {
+    'terminal': 'terminal-view',
+    'source': 'source-view',
+    'canvas-env': 'canvas-env-view',
+    'results': 'results-view'
+};
+
+tabButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+        tabButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        Object.values(tabMap).forEach(viewId => {
+            const el = document.getElementById(viewId);
+            if (el) el.style.display = 'none';
+        });
+
+        const targetId = tabMap[btn.dataset.tab];
+        if (targetId) {
+            const targetEl = document.getElementById(targetId);
+            if (targetEl) {
+                targetEl.style.display = (btn.dataset.tab === 'canvas-env') ? 'block' : 'flex';
+                if (targetEl.style.display === 'flex') targetEl.style.flexDirection = 'column';
+            }
+        }
+
+        if (btn.dataset.tab === 'results') {
+            setTimeout(() => { if (Object.keys(liveCharts).length === 0) initLiveCharts(); }, 200);
+        }
+
+        if (btn.dataset.tab === 'canvas-env') {
+            setTimeout(resizeSim, 100);
+        }
+    });
+});
+
